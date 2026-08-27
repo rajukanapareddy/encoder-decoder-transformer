@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+llm_env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables / secrets
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Python packaging
+*.egg-info/
+dist/
+build/
+
+# Trained models
+*.pth
+*.pt
+*.ckpt
+*.bin
+*.safetensors
+
+# Large datasets
+data/raw/*
+data/processed/*
+data/*.csv
+*.csv
+*.json
+
+# Cache
+.cache/
+# Keep the vocabulary required by the project
+!data/vocab/
+!data/vocab/vocab.pkl

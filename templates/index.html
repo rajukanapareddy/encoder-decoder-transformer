@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Summarizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <main class="container">
+        <section class="main-card">
+            <div class="heading-block">
+                <h1>Design And Implementation of Encoder-Decoder Model for Keyword Extraction and Text Summarization</h1>
+                <p>
+                    Paste your article below to generate a short summary and important keywords.
+                </p>
+            </div>
+
+            <form method="post" id="summary-form" class="summary-form">
+                <label for="article">Enter Article</label>
+                <textarea
+                    id="article"
+                    name="article"
+                    rows="12"
+                    placeholder="Paste article text here..."
+                    required
+                >{{ article }}</textarea>
+
+                <div class="form-info">
+                    <span id="word-count">0 words</span>
+                    <label for="keyword-count" class="inline-control">
+                        <span>Keywords</span>
+                        <select id="keyword-count" name="keyword_count">
+                            {% for option in keyword_options %}
+                            <option value="{{ option }}" {% if keyword_count == option %}selected{% endif %}>
+                                {{ option }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+
+                <div class="button-row">
+                    <button type="button" id="load-example" class="secondary-button">Load Example</button>
+                    <button type="submit" id="submit-button" class="primary-button">Generate</button>
+                </div>
+            </form>
+
+            {% if error %}
+            <div class="message error-message">
+                {{ error }}
+            </div>
+            {% endif %}
+        </section>
+
+
+
+        <section class="results-grid">
+            <article class="result-card">
+                <h2>Summary</h2>
+                {% if result %}
+                <p class="result-text">{{ result.summary }}</p>
+                {% else %}
+                <p class="empty-text">Your generated summary will appear here.</p>
+                {% endif %}
+            </article>
+
+            <article class="result-card">
+                <h2>Keywords</h2>
+                {% if result and result.keywords %}
+                <div class="keywords">
+                    {% for keyword in result.keywords %}
+                    <span class="keyword-tag">{{ keyword }}</span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-text">Important keywords will appear here.</p>
+                {% endif %}
+            </article>
+        </section>
+
+        <section class="stats-card">
+            <h2>Quick Details</h2>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-number">{{ result.stats.input_words if result else "0" }}</span>
+                    <span class="stat-label">Input Words</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-number">{{ result.stats.summary_words if result else "0" }}</span>
+                    <span class="stat-label">Summary Words</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-number">{{ result.stats.keyword_count if result else "0" }}</span>
+                    <span class="stat-label">Keywords</span>
+                </div>
+            </div>
+        </section>
+
+        {% if result and result.debug %}
+        <section class="internal-section">
+            <h2>
+                 Model Internal Working
+                {% if result.debug.final_fallback %}
+                <span class="fallback-badge">{{ result.debug.final_fallback }}</span>
+                {% endif %}
+            </h2>
+            
+            <div class="internal-grid">
+                <!-- Preprocessing -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('preprocess')">
+                        1. Preprocessing (Text Cleaning)
+                        <i>▼</i>
+                    </button>
+                    <div id="preprocess" class="debug-content">
+                        {{ result.debug.preprocessed_text }}
+                    </div>
+                </div>
+
+                <!-- Tokens -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('tokens')">
+                        2. Tokenization (Words to Tokens)
+                        <i>▼</i>
+                    </button>
+                    <div id="tokens" class="debug-content">
+                        [
+                        {% for token in result.debug.tokens %}
+                        "{{ token }}"{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                        ]
+                    </div>
+                </div>
+
+                <!-- Token IDs -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('token_ids')">
+                        3. Encoding (Tokens to IDs)
+                        <i>▼</i>
+                    </button>
+                    <div id="token_ids" class="debug-content">
+                        {{ result.debug.token_ids }}
+                    </div>
+                </div>
+
+                <!-- Encoder -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('encoder')">
+                        4. Model Encoding (Neural Representation)
+                        <i>▼</i>
+                    </button>
+                    <div id="encoder" class="debug-content">
+                        {{ result.debug.encoder_output }}
+                    </div>
+                </div>
+
+                <!-- Beam Search -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('beam')">
+                        5. Beam Search (Finding Best Sequence)
+                        <i>▼</i>
+                    </button>
+                    <div id="beam" class="debug-content">
+                        {% for step in result.debug.beam_steps %}
+                        <div class="beam-step">
+                            <div class="beam-title">Step {{ loop.index }}</div>
+                            {% for beam in step %}
+                            <div class="beam-item">
+                                <span class="beam-score">[{{ beam.score }}]</span> 
+                                {{ beam.text }}{% if beam.complete %} <span style="color: #64748b; font-size: 0.75rem;">(EOS)</span>{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Decoder -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('decoder')">
+                        6. Decoding (Step-by-Step Generation)
+                        <i>▼</i>
+                    </button>
+                    <div id="decoder" class="debug-content">
+                        {% for step in result.debug.decoder_steps %}
+                        <div>Step {{ loop.index }}: {{ step }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Final -->
+                <div class="debug-card">
+                    <button class="debug-header" onclick="toggleDebug('final')">
+                        7. Final Output (Post-processed)
+                        <i>▼</i>
+                    </button>
+                    <div id="final" class="debug-content">
+                        <strong>Raw Generated:</strong>
+                        {{ result.debug.decoded_summary }}
+
+                        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;">
+                        
+                        <strong>Cleaned & Validated:</strong>
+                        {{ result.summary }}
+                    </div>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <script>
+        const textarea = document.getElementById("article");
+        const wordCount = document.getElementById("word-count");
+        const submitButton = document.getElementById("submit-button");
+        const form = document.getElementById("summary-form");
+        const loadExampleButton = document.getElementById("load-example");
+
+        const exampleTexts = {{ examples|tojson }};
+        let exampleIndex = 0;
+
+        function updateWordCount() {
+            const value = textarea.value.trim();
+            const words = value ? value.split(/\s+/).length : 0;
+            wordCount.textContent = `${words} words`;
+        }
+
+        function setExample(text) {
+            textarea.value = text;
+            updateWordCount();
+            textarea.focus();
+        }
+
+        textarea.addEventListener("input", updateWordCount);
+
+        form.addEventListener("submit", () => {
+            submitButton.disabled = true;
+            submitButton.textContent = "Generating...";
+        });
+
+        loadExampleButton.addEventListener("click", () => {
+            setExample(exampleTexts[exampleIndex % exampleTexts.length]);
+            exampleIndex += 1;
+        });
+
+
+
+        function toggleDebug(id) {
+            const content = document.getElementById(id);
+            const header = content.previousElementSibling;
+            
+            content.classList.toggle('show');
+            header.classList.toggle('active');
+        }
+
+        updateWordCount();
+    </script>
+</body>
+</html>
